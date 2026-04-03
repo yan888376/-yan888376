@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>老友解忧铺 · 公众号创作助手</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue",
+          Arial, sans-serif;
+        background: #f5f6fa;
+        color: #333;
+        min-height: 100vh;
+      }
+
+      /* ── 顶栏 ── */
+      .topbar {
+        background: #fff;
+        border-bottom: 1px solid #e8e8e8;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 56px;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+      .logo {
+        font-size: 18px;
+        font-weight: 700;
+        color: #1a1a1a;
+      }
+      .logo span {
+        color: #07c160;
+      }
+      .topbar-right {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .btn-settings {
+        background: none;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 6px 14px;
+        cursor: pointer;
+        font-size: 13px;
+        color: #666;
+      }
+      .btn-settings:hover {
+        border-color: #07c160;
+        color: #07c160;
+      }
+
+      /* ── 主体布局 ── */
+      .main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px 16px;
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        gap: 20px;
+      }
+      @media (max-width: 768px) {
+        .main {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* ── 左侧面板 ── */
+      .panel {
+        background: #fff;
+        border-radius: 12px;
+        padding: 20px;
+        border: 1px solid #e8e8e8;
+      }
+      .panel-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .form-group {
+        margin-bottom: 14px;
+      }
+      .form-label {
+        font-size: 13px;
+        color: #666;
+        margin-bottom: 6px;
+        display: block;
+      }
+      .form-input {
+        width: 100%;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 14px;
+        outline: none;
+        transition: border 0.2s;
+      }
+      .form-input:focus {
+        border-color: #07c160;
+      }
+      textarea.form-input {
+        resize: vertical;
+        min-height: 70px;
+      }
+
+      .model-select {
+        width: 100%;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 14px;
+        outline: none;
+        background: #fff;
+        cursor: pointer;
+        color: #333;
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 12px center;
+        padding-right: 32px;
+      }
+      .model-select:focus {
+        border-color: #07c160;
+      }
+
+      .btn {
+        width: 100%;
+        padding: 10px;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .btn-primary {
+        background: #07c160;
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: #06ad56;
+      }
+      .btn-primary:disabled {
+        background: #b7e4ca;
+        cursor: not-allowed;
+      }
+      .btn-secondary {
+        background: #f5f6fa;
+        color: #333;
+        border: 1px solid #ddd;
+        margin-top: 8px;
+      }
+      .btn-secondary:hover {
+        background: #eee;
+      }
+      .btn-green-outline {
+        background: #fff;
+        color: #07c160;
+        border: 1px solid #07c160;
+        margin-top: 8px;
+      }
+      .btn-green-outline:hover {
+        background: #e8f8ee;
+      }
+
+      /* ── 右侧编辑区 ── */
+      .editor-panel {
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #e8e8e8;
+        overflow: hidden;
+      }
+      .editor-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #f0f0f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .editor-header h2 {
+        font-size: 15px;
+        font-weight: 600;
+        color: #333;
+      }
+      .score-badge {
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .score-good {
+        background: #e8f8ee;
+        color: #07c160;
+      }
+      .score-bad {
+        background: #fff3e0;
+        color: #f57c00;
+      }
+
+      .editor-body {
+        padding: 20px;
+      }
+
+      /* 标题区 */
+      .title-section {
+        margin-bottom: 20px;
+      }
+      .title-section label {
+        font-size: 13px;
+        color: #666;
+        font-weight: 600;
+        margin-bottom: 8px;
+        display: block;
+      }
+      .title-options {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .title-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid #e8e8e8;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.15s;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .title-option:hover {
+        border-color: #07c160;
+        background: #f8fffc;
+      }
+      .title-option.selected {
+        border-color: #07c160;
+        background: #e8f8ee;
+      }
+      .title-option input[type="radio"] {
+        margin-top: 2px;
+        accent-color: #07c160;
+        flex-shrink: 0;
+      }
+      .title-option-text {
+        flex: 1;
+      }
+      .badge-recommend {
+        font-size: 11px;
+        background: #07c160;
+        color: #fff;
+        padding: 1px 6px;
+        border-radius: 10px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      /* 内容编辑器 */
+      .content-section label {
+        font-size: 13px;
+        color: #666;
+        font-weight: 600;
+        margin-bottom: 8px;
+        display: block;
+      }
+      .content-editor {
+        width: 100%;
+        min-height: 420px;
+        border: 1px solid #e8e8e8;
+        border-radius: 8px;
+        padding: 16px;
+        font-size: 14px;
+        line-height: 1.8;
+        outline: none;
+        resize: vertical;
+        color: #444;
+      }
+      .content-editor:focus {
+        border-color: #07c160;
+      }
+      .content-toolbar {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .toolbar-btn {
+        padding: 4px 10px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        background: #fff;
+        color: #666;
+      }
+      .toolbar-btn:hover {
+        background: #f5f6fa;
+      }
+
+      /* 底部操作 */
+      .editor-footer {
+        padding: 16px 20px;
+        border-top: 1px solid #f0f0f0;
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        align-items: center;
+      }
+      .weakness-tip {
+        font-size: 12px;
+        color: #f57c00;
+        flex: 1;
+      }
+      .btn-publish {
+        padding: 10px 28px;
+        background: #07c160;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-publish:hover {
+        background: #06ad56;
+      }
+      .btn-publish:disabled {
+        background: #b7e4ca;
+        cursor: not-allowed;
+      }
+      .btn-retitle {
+        padding: 10px 20px;
+        background: #fff;
+        color: #333;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .btn-retitle:hover {
+        background: #f5f6fa;
+      }
+
+      /* 设置弹窗 */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.4);
+        z-index: 200;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal-overlay.open {
+        display: flex;
+      }
+      .modal {
+        background: #fff;
+        border-radius: 14px;
+        padding: 28px;
+        width: 440px;
+        max-width: 95vw;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+      .modal h3 {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 20px;
+      }
+      .modal-footer {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .modal-footer button {
+        flex: 1;
+        padding: 10px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+      }
+      .btn-save {
+        background: #07c160;
+        color: #fff;
+      }
+      .btn-cancel {
+        background: #f5f6fa;
+        color: #333;
+      }
+      .section-divider {
+        margin: 16px 0 12px;
+        font-size: 12px;
+        color: #999;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 1px solid #f0f0f0;
+        padding-bottom: 6px;
+      }
+
+      /* 加载状态 */
+      .loading {
+        display: none;
+        text-align: center;
+        padding: 60px 20px;
+      }
+      .loading.show {
+        display: block;
+      }
+      .spinner {
+        width: 40px;
+        height: 40px;
+        border: 3px solid #e8e8e8;
+        border-top-color: #07c160;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin: 0 auto 16px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .loading-text {
+        color: #888;
+        font-size: 14px;
+      }
+
+      /* 空状态 */
+      .empty-state {
+        text-align: center;
+        padding: 80px 20px;
+        color: #bbb;
+      }
+      .empty-state .icon {
+        font-size: 48px;
+        margin-bottom: 12px;
+      }
+      .empty-state p {
+        font-size: 14px;
+      }
+
+      /* 通知 */
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        background: #333;
+        color: #fff;
+        padding: 12px 20px;
+        border-radius: 8px;
+        font-size: 14px;
+        z-index: 300;
+        transform: translateY(80px);
+        transition: transform 0.3s;
+      }
+      .toast.show {
+        transform: translateY(0);
+      }
+      .toast.success {
+        background: #07c160;
+      }
+      .toast.error {
+        background: #fa5151;
+      }
+
+      /* 摘要输入 */
+      .digest-row {
+        margin-bottom: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 顶栏 -->
+    <div class="topbar">
+      <div class="logo">🌅 老友解忧铺 <span>· 公众号创作助手</span></div>
+      <div class="topbar-right">
+        <button class="btn-settings" onclick="openSettings()">
+          ⚙️ 密钥设置
+        </button>
+      </div>
+    </div>
+
+    <!-- 主体 -->
+    <div class="main">
+      <!-- 左侧：选题 & 生成 -->
+      <div>
+        <div class="panel">
+          <div class="panel-title">✍️ 选题 & 生成</div>
+
+          <!-- 模型选择 -->
+          <div class="form-group">
+            <label class="form-label">AI 模型</label>
+            <select
+              class="model-select"
+              id="model-select"
+              onchange="state.model = this.value"
+            >
+              <option value="qwen">通义千问 Qwen（推荐·国内快）</option>
+              <option value="deepseek" selected>DeepSeek（便宜·质量好）</option>
+              <option value="doubao">豆包 Doubao（字节·极便宜）</option>
+              <option value="kimi">Kimi（长文章好）</option>
+              <option value="claude">Claude（质量最高）</option>
+            </select>
+          </div>
+
+          <!-- 话题输入 -->
+          <div class="form-group">
+            <label class="form-label">文章话题</label>
+            <textarea
+              class="form-input"
+              id="topic"
+              placeholder="例如：老年人睡眠不好怎么办&#10;留空则从今日热点自动选题"
+              rows="3"
+            ></textarea>
+          </div>
+
+          <button
+            class="btn btn-secondary"
+            onclick="getTrending()"
+            id="btn-trending"
+          >
+            🔥 抓取今日热点
+          </button>
+          <button
+            class="btn btn-primary"
+            onclick="generate()"
+            id="btn-generate"
+            style="margin-top: 10px"
+          >
+            ✨ 生成文章
+          </button>
+        </div>
+
+        <!-- 小提示 -->
+        <div
+          style="
+            margin-top: 14px;
+            padding: 14px;
+            background: #fff8e1;
+            border-radius: 10px;
+            border: 1px solid #ffe082;
+            font-size: 13px;
+            color: #795548;
+            line-height: 1.7;
+          "
+        >
+          <strong>💡 使用提示</strong><br />
+          1. 点"密钥设置"填入你的 API Key<br />
+          2. 输入话题或直接点"生成文章"<br />
+          3. 选满意的标题，可编辑正文<br />
+          4. 点"推送草稿箱"一键发布
+        </div>
+      </div>
+
+      <!-- 右侧：编辑区 -->
+      <div class="editor-panel">
+        <div class="editor-header">
+          <h2>📝 文章编辑</h2>
+          <span
+            class="score-badge"
+            id="score-badge"
+            style="display: none"
+          ></span>
+        </div>
+
+        <!-- 空状态 -->
+        <div class="empty-state" id="empty-state">
+          <div class="icon">📄</div>
+          <p>左侧输入话题，点击"生成文章"开始</p>
+        </div>
+
+        <!-- 加载中 -->
+        <div class="loading" id="loading">
+          <div class="spinner"></div>
+          <div class="loading-text" id="loading-text">
+            AI 正在生成文章，请稍候（约30-60秒）...
+          </div>
+        </div>
+
+        <!-- 内容区 -->
+        <div id="editor-content" style="display: none">
+          <div class="editor-body">
+            <!-- 标题选择 -->
+            <div class="title-section">
+              <label>标题备选（点击选择）</label>
+              <div class="title-options" id="title-options"></div>
+            </div>
+
+            <!-- 摘要 -->
+            <div class="digest-row form-group">
+              <label class="form-label">摘要（可编辑，120字以内）</label>
+              <input
+                type="text"
+                class="form-input"
+                id="digest"
+                maxlength="120"
+              />
+            </div>
+
+            <!-- 正文 -->
+            <div class="content-section">
+              <label>正文（可直接编辑）</label>
+              <div class="content-toolbar">
+                <button class="toolbar-btn" onclick="copyContent()">
+                  📋 复制正文
+                </button>
+                <button class="toolbar-btn" onclick="clearContent()">
+                  🗑️ 清空
+                </button>
+              </div>
+              <textarea class="content-editor" id="content-editor"></textarea>
+            </div>
+          </div>
+
+          <div class="editor-footer">
+            <div class="weakness-tip" id="weakness-tip"></div>
+            <button class="btn-retitle" onclick="retitle()">
+              🔄 换一批标题
+            </button>
+            <button class="btn-publish" onclick="publish()" id="btn-publish">
+              📤 推送草稿箱
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置弹窗 -->
+    <div class="modal-overlay" id="settings-modal">
+      <div class="modal">
+        <h3>⚙️ 密钥设置</h3>
+        <p style="font-size: 13px; color: #888; margin-bottom: 16px">
+          密钥仅保存在本地浏览器，不会上传到任何服务器。
+        </p>
+
+        <div class="section-divider">AI 模型 Key（至少填一个）</div>
+        <div class="form-group">
+          <label class="form-label">Claude (Anthropic) API Key</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-anthropic"
+            placeholder="sk-ant-..."
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">通义千问 API Key（推荐·国内访问快）</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-qwen"
+            placeholder="sk-..."
+          />
+          <div style="font-size: 11px; color: #aaa; margin-top: 4px">
+            注册：dashscope.aliyun.com
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">DeepSeek API Key（便宜·质量好）</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-deepseek"
+            placeholder="sk-..."
+          />
+          <div style="font-size: 11px; color: #aaa; margin-top: 4px">
+            注册：platform.deepseek.com
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">豆包 API Key（字节·极便宜）</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-doubao"
+            placeholder="..."
+          />
+          <div style="font-size: 11px; color: #aaa; margin-top: 4px">
+            注册：ark.volces.com
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label"
+            >豆包 Model ID（选填，如 doubao-pro-32k）</label
+          >
+          <input
+            type="text"
+            class="form-input"
+            id="s-doubao-model"
+            placeholder="doubao-pro-32k"
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Kimi API Key</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-kimi"
+            placeholder="sk-..."
+          />
+        </div>
+
+        <div class="section-divider">图片生成（可选）</div>
+        <div class="form-group">
+          <label class="form-label">Google AI Key（Imagen 4 生成封面图）</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-google"
+            placeholder="AIza..."
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label"
+            >Unsplash Access Key（免费图片库备用）</label
+          >
+          <input
+            type="password"
+            class="form-input"
+            id="s-unsplash"
+            placeholder="..."
+          />
+        </div>
+
+        <div class="section-divider">微信公众号（推送草稿箱时需要）</div>
+        <div class="form-group">
+          <label class="form-label">微信公众号 AppID</label>
+          <input
+            type="text"
+            class="form-input"
+            id="s-appid"
+            placeholder="wx..."
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label">微信公众号 AppSecret</label>
+          <input
+            type="password"
+            class="form-input"
+            id="s-secret"
+            placeholder="..."
+          />
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn-cancel" onclick="closeSettings()">取消</button>
+          <button class="btn-save" onclick="saveSettings()">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通知 -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const API = ""; // 空字符串 = 同源请求
+
+      // ── 状态 ────────────────────────────────────────────────
+      let state = {
+        model: "deepseek",
+        topic: "",
+        article: null,
+        selectedTitle: "",
+        selectedTitleIdx: 0,
+      };
+
+      // ── 设置管理 ─────────────────────────────────────────────
+      function getKeys() {
+        return {
+          anthropic_key: localStorage.getItem("key_anthropic") || "",
+          deepseek_key: localStorage.getItem("key_deepseek") || "",
+          qwen_key: localStorage.getItem("key_qwen") || "",
+          doubao_key: localStorage.getItem("key_doubao") || "",
+          doubao_model: localStorage.getItem("key_doubao_model") || "",
+          kimi_key: localStorage.getItem("key_kimi") || "",
+          google_key: localStorage.getItem("key_google") || "",
+          unsplash_key: localStorage.getItem("key_unsplash") || "",
+          wechat_appid: localStorage.getItem("key_appid") || "",
+          wechat_secret: localStorage.getItem("key_secret") || "",
+        };
+      }
+
+      function openSettings() {
+        document.getElementById("s-anthropic").value =
+          localStorage.getItem("key_anthropic") || "";
+        document.getElementById("s-deepseek").value =
+          localStorage.getItem("key_deepseek") || "";
+        document.getElementById("s-qwen").value =
+          localStorage.getItem("key_qwen") || "";
+        document.getElementById("s-doubao").value =
+          localStorage.getItem("key_doubao") || "";
+        document.getElementById("s-doubao-model").value =
+          localStorage.getItem("key_doubao_model") || "";
+        document.getElementById("s-kimi").value =
+          localStorage.getItem("key_kimi") || "";
+        document.getElementById("s-google").value =
+          localStorage.getItem("key_google") || "";
+        document.getElementById("s-unsplash").value =
+          localStorage.getItem("key_unsplash") || "";
+        document.getElementById("s-appid").value =
+          localStorage.getItem("key_appid") || "";
+        document.getElementById("s-secret").value =
+          localStorage.getItem("key_secret") || "";
+        document.getElementById("settings-modal").classList.add("open");
+      }
+
+      function closeSettings() {
+        document.getElementById("settings-modal").classList.remove("open");
+      }
+
+      function saveSettings() {
+        localStorage.setItem(
+          "key_anthropic",
+          document.getElementById("s-anthropic").value,
+        );
+        localStorage.setItem(
+          "key_deepseek",
+          document.getElementById("s-deepseek").value,
+        );
+        localStorage.setItem(
+          "key_qwen",
+          document.getElementById("s-qwen").value,
+        );
+        localStorage.setItem(
+          "key_doubao",
+          document.getElementById("s-doubao").value,
+        );
+        localStorage.setItem(
+          "key_doubao_model",
+          document.getElementById("s-doubao-model").value,
+        );
+        localStorage.setItem(
+          "key_kimi",
+          document.getElementById("s-kimi").value,
+        );
+        localStorage.setItem(
+          "key_google",
+          document.getElementById("s-google").value,
+        );
+        localStorage.setItem(
+          "key_unsplash",
+          document.getElementById("s-unsplash").value,
+        );
+        localStorage.setItem(
+          "key_appid",
+          document.getElementById("s-appid").value,
+        );
+        localStorage.setItem(
+          "key_secret",
+          document.getElementById("s-secret").value,
+        );
+        closeSettings();
+        showToast("✅ 设置已保存", "success");
+      }
+
+      // ── 热点选题 ─────────────────────────────────────────────
+      async function getTrending() {
+        const btn = document.getElementById("btn-trending");
+        btn.disabled = true;
+        btn.textContent = "抓取中...";
+        try {
+          const res = await fetch(`${API}/api/trending`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...getKeys(), model: state.model }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "请求失败");
+          document.getElementById("topic").value = data.topic;
+          showToast("🔥 已选出今日热点选题", "success");
+        } catch (e) {
+          showToast("❌ " + e.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "🔥 抓取今日热点";
+        }
+      }
+
+      // ── 生成文章 ─────────────────────────────────────────────
+      async function generate() {
+        const topic = document.getElementById("topic").value.trim();
+        const btn = document.getElementById("btn-generate");
+
+        document.getElementById("empty-state").style.display = "none";
+        document.getElementById("editor-content").style.display = "none";
+        document.getElementById("loading").classList.add("show");
+        btn.disabled = true;
+        btn.textContent = "生成中...";
+
+        try {
+          const res = await fetch(`${API}/api/generate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...getKeys(), model: state.model, topic }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "生成失败");
+
+          state.article = data;
+          state.topic = topic || data.title;
+          renderArticle(data);
+        } catch (e) {
+          document.getElementById("empty-state").style.display = "block";
+          showToast("❌ " + e.message, "error");
+        } finally {
+          document.getElementById("loading").classList.remove("show");
+          btn.disabled = false;
+          btn.textContent = "✨ 生成文章";
+        }
+      }
+
+      function renderArticle(data) {
+        // 标题
+        const allTitles = [
+          ...new Set([data.title, ...(data.title_options || [])]),
+        ];
+        state.selectedTitle = allTitles[0];
+        state.selectedTitleIdx = 0;
+
+        const container = document.getElementById("title-options");
+        container.innerHTML = allTitles
+          .map(
+            (t, i) => `
+    <label class="title-option ${i === 0 ? "selected" : ""}" onclick="selectTitle(${i})">
+      <input type="radio" name="title" value="${i}" ${i === 0 ? "checked" : ""}>
+      <span class="title-option-text">${t}</span>
+      ${i === 0 ? '<span class="badge-recommend">AI推荐</span>' : ""}
+    </label>
+  `,
+          )
+          .join("");
+
+        // 摘要
+        document.getElementById("digest").value = data.digest || "";
+
+        // 正文
+        document.getElementById("content-editor").value = data.content || "";
+
+        // 质检分
+        const badge = document.getElementById("score-badge");
+        if (data.score) {
+          badge.style.display = "inline-block";
+          badge.textContent = `质检 ${data.score}/100`;
+          badge.className =
+            "score-badge " + (data.score >= 60 ? "score-good" : "score-bad");
+        }
+
+        // 问题提示
+        const tip = document.getElementById("weakness-tip");
+        tip.textContent =
+          data.weakness && data.weakness !== "无" ? "⚠️ " + data.weakness : "";
+
+        document.getElementById("editor-content").style.display = "block";
+      }
+
+      function selectTitle(idx) {
+        state.selectedTitleIdx = idx;
+        const allTitles = [
+          ...document.querySelectorAll(".title-option-text"),
+        ].map((el) => el.textContent);
+        state.selectedTitle = allTitles[idx];
+        document.querySelectorAll(".title-option").forEach((el, i) => {
+          el.classList.toggle("selected", i === idx);
+        });
+      }
+
+      // ── 换一批标题 ───────────────────────────────────────────
+      async function retitle() {
+        const btn = document.querySelector(".btn-retitle");
+        btn.disabled = true;
+        btn.textContent = "生成中...";
+        try {
+          const digest = document.getElementById("digest").value;
+          const res = await fetch(`${API}/api/retitle`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...getKeys(),
+              model: state.model,
+              topic: state.topic,
+              digest,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "失败");
+
+          const container = document.getElementById("title-options");
+          state.selectedTitle = data.titles[0];
+          state.selectedTitleIdx = 0;
+          container.innerHTML = data.titles
+            .map(
+              (t, i) => `
+      <label class="title-option ${i === 0 ? "selected" : ""}" onclick="selectTitle(${i})">
+        <input type="radio" name="title" value="${i}" ${i === 0 ? "checked" : ""}>
+        <span class="title-option-text">${t}</span>
+      </label>
+    `,
+            )
+            .join("");
+          showToast("🔄 已生成新一批标题", "success");
+        } catch (e) {
+          showToast("❌ " + e.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "🔄 换一批标题";
+        }
+      }
+
+      // ── 推送草稿箱 ───────────────────────────────────────────
+      async function publish() {
+        if (!state.article) {
+          showToast("请先生成文章", "error");
+          return;
+        }
+        const btn = document.getElementById("btn-publish");
+        btn.disabled = true;
+        btn.textContent = "上传中...";
+        document.getElementById("loading-text").textContent =
+          "生成配图并上传微信，请稍候（约30秒）...";
+        document.getElementById("loading").classList.add("show");
+        document.getElementById("editor-content").style.display = "none";
+
+        try {
+          const res = await fetch(`${API}/api/publish`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...getKeys(),
+              title: state.selectedTitle,
+              content: document.getElementById("content-editor").value,
+              digest: document.getElementById("digest").value,
+              image_keyword: state.article.image_keyword,
+              img1_keyword: state.article.img1_keyword,
+              img2_keyword: state.article.img2_keyword,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "推送失败");
+          showToast("✅ " + data.message, "success");
+          document.getElementById("editor-content").style.display = "block";
+        } catch (e) {
+          document.getElementById("editor-content").style.display = "block";
+          showToast("❌ " + e.message, "error");
+        } finally {
+          document.getElementById("loading").classList.remove("show");
+          btn.disabled = false;
+          btn.textContent = "📤 推送草稿箱";
+        }
+      }
+
+      // ── 工具函数 ─────────────────────────────────────────────
+      function copyContent() {
+        const text = document.getElementById("content-editor").value;
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast("✅ 已复制到剪贴板", "success"));
+      }
+
+      function clearContent() {
+        if (confirm("确定清空正文吗？"))
+          document.getElementById("content-editor").value = "";
+      }
+
+      function showToast(msg, type = "") {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.className = "toast show " + type;
+        setTimeout(() => (t.className = "toast"), 3000);
+      }
+
+      // 点击蒙层关闭设置
+      document
+        .getElementById("settings-modal")
+        .addEventListener("click", function (e) {
+          if (e.target === this) closeSettings();
+        });
+
+      // 初始化：如果没有任何 key，自动打开设置
+      window.addEventListener("load", () => {
+        const keys = getKeys();
+        const hasKey = Object.values(keys).some((v) => v);
+        if (!hasKey) openSettings();
+      });
+    </script>
+  </body>
+</html>
