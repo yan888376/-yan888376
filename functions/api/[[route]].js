@@ -54,8 +54,7 @@ export async function onRequestPost(context) {
   try {
     if (url.pathname === "/api/trending")
       return jsonOk(await handleTrending(body));
-    if (url.pathname === "/api/generate")
-      return jsonOk(await handleGenerate(body));
+    if (url.pathname === "/api/generate") return streamGenerate(body);
     if (url.pathname === "/api/retitle")
       return jsonOk(await handleRetitle(body));
     if (url.pathname === "/api/publish")
@@ -145,8 +144,21 @@ async function callLLM(prompt, preferred, keys, maxTokens = 1500) {
       ? [...FALLBACK_ORDER.slice(idx), ...FALLBACK_ORDER.slice(0, idx)]
       : FALLBACK_ORDER;
 
+  // 只试有 Key 的模型，没填的直接跳过
+  const available = order.filter((m) => {
+    if (m === "claude") return !!keys.anthropic_key;
+    const cfg = MODEL_CFG[m];
+    return cfg && !!keys[cfg.key];
+  });
+
+  if (available.length === 0) {
+    throw new Error(
+      "请在设置中填写至少一个 AI 模型的 API Key（如 DeepSeek 或通义千问）",
+    );
+  }
+
   let lastErr = null;
-  for (const m of order) {
+  for (const m of available) {
     try {
       return await callOne(prompt, m, keys, maxTokens);
     } catch (e) {
@@ -507,53 +519,82 @@ function parseArticle(raw) {
   };
 }
 
-async function handleGenerate({ topic, model = "deepseek", ...keys }) {
-  if (!topic) throw new Error("topic 不能为空");
+// 流式生成文章，通过 SSE 逐步推送进度
+function streamGenerate(params) {
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  const enc = new TextEncoder();
 
-  // Step 1: 研究素材
-  const background = await callLLM(
-    RESEARCH_PROMPT.replace("{topic}", topic),
-    model,
-    keys,
-    1200,
-  );
+  const send = (event, data) =>
+    writer.write(
+      enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+    );
 
-  // Step 2: 写文章
-  const writePrompt = WRITE_PROMPT.replace("{topic}", topic).replace(
-    "{background}",
-    background,
-  );
-  const raw = await callLLM(writePrompt, model, keys, 5000);
-  const article = parseArticle(raw);
+  (async () => {
+    try {
+      const { topic, model = "deepseek", ...keys } = params;
+      if (!topic) throw new Error("topic 不能为空");
 
-  // Step 3: AI质检
-  const plainText = article.content.replace(/<[^>]+>/g, "").slice(0, 500);
-  const reviewRaw = await callLLM(
-    REVIEW_PROMPT.replace("{title}", article.title)
-      .replace("{digest}", article.digest)
-      .replace("{preview}", plainText),
-    model,
-    keys,
-    300,
-  );
-  const scoreStr =
-    (reviewRaw.match(/<SCORE>([\s\S]*?)<\/SCORE>/i) || [])[1] || "70";
-  const score = parseInt(scoreStr) || 70;
-  const weakness =
-    (reviewRaw.match(/<WEAKNESS>([\s\S]*?)<\/WEAKNESS>/i) || [])[1]?.trim() ||
-    "";
+      await send("status", { message: "📚 整理选题背景资料..." });
+      const background = await callLLM(
+        RESEARCH_PROMPT.replace("{topic}", topic),
+        model,
+        keys,
+        1000,
+      );
 
-  return {
-    title: article.title,
-    title_options: article.title_options,
-    digest: article.digest,
-    content: article.content,
-    image_keyword: article.image_keyword,
-    img1_keyword: article.img1_keyword,
-    img2_keyword: article.img2_keyword,
-    score,
-    weakness,
-  };
+      await send("status", { message: "✍️ 撰写文章中（约30秒）..." });
+      const writePrompt = WRITE_PROMPT.replace("{topic}", topic).replace(
+        "{background}",
+        background,
+      );
+      const raw = await callLLM(writePrompt, model, keys, 4000);
+      const article = parseArticle(raw);
+
+      await send("status", { message: "🔍 AI质检中..." });
+      const plainText = article.content.replace(/<[^>]+>/g, "").slice(0, 500);
+      const reviewRaw = await callLLM(
+        REVIEW_PROMPT.replace("{title}", article.title)
+          .replace("{digest}", article.digest)
+          .replace("{preview}", plainText),
+        model,
+        keys,
+        300,
+      );
+      const scoreStr =
+        (reviewRaw.match(/<SCORE>([\s\S]*?)<\/SCORE>/i) || [])[1] || "70";
+      const score = parseInt(scoreStr) || 70;
+      const weakness =
+        (reviewRaw.match(/<WEAKNESS>([\s\S]*?)<\/WEAKNESS>/i) ||
+          [])[1]?.trim() || "";
+
+      await send("result", {
+        title: article.title,
+        title_options: article.title_options,
+        digest: article.digest,
+        content: article.content,
+        image_keyword: article.image_keyword,
+        img1_keyword: article.img1_keyword,
+        img2_keyword: article.img2_keyword,
+        score,
+        weakness,
+      });
+    } catch (e) {
+      await send("error", { detail: e.message || String(e) });
+    } finally {
+      await writer.close();
+    }
+  })();
+
+  return new Response(readable, {
+    status: 200,
+    headers: {
+      ...CORS_HEADERS,
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }
 
 // ── /api/retitle ───────────────────────────────────────────────────────────────
