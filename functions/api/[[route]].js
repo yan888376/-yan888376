@@ -519,23 +519,31 @@ function parseArticle(raw) {
   };
 }
 
-// 流式生成文章，通过 SSE 逐步推送进度
+// 流式生成文章，通过 SSE 逐步推送进度（使用 ReadableStream 兼容 EdgeOne）
 function streamGenerate(params) {
-  const { readable, writable } = new TransformStream();
-  const writer = writable.getWriter();
   const enc = new TextEncoder();
+  let ctrl;
 
-  const send = (event, data) =>
-    writer.write(
-      enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
-    );
+  const stream = new ReadableStream({
+    start(c) {
+      ctrl = c;
+    },
+  });
+
+  const send = (event, data) => {
+    try {
+      ctrl.enqueue(
+        enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
+      );
+    } catch (_) {}
+  };
 
   (async () => {
     try {
       const { topic, model = "deepseek", ...keys } = params;
       if (!topic) throw new Error("topic 不能为空");
 
-      await send("status", { message: "📚 整理选题背景资料..." });
+      send("status", { message: "📚 整理选题背景资料..." });
       const background = await callLLM(
         RESEARCH_PROMPT.replace("{topic}", topic),
         model,
@@ -543,7 +551,7 @@ function streamGenerate(params) {
         1000,
       );
 
-      await send("status", { message: "✍️ 撰写文章中（约30秒）..." });
+      send("status", { message: "✍️ 撰写文章中（约30-60秒）..." });
       const writePrompt = WRITE_PROMPT.replace("{topic}", topic).replace(
         "{background}",
         background,
@@ -551,7 +559,7 @@ function streamGenerate(params) {
       const raw = await callLLM(writePrompt, model, keys, 4000);
       const article = parseArticle(raw);
 
-      await send("status", { message: "🔍 AI质检中..." });
+      send("status", { message: "🔍 AI质检中..." });
       const plainText = article.content.replace(/<[^>]+>/g, "").slice(0, 500);
       const reviewRaw = await callLLM(
         REVIEW_PROMPT.replace("{title}", article.title)
@@ -568,7 +576,7 @@ function streamGenerate(params) {
         (reviewRaw.match(/<WEAKNESS>([\s\S]*?)<\/WEAKNESS>/i) ||
           [])[1]?.trim() || "";
 
-      await send("result", {
+      send("result", {
         title: article.title,
         title_options: article.title_options,
         digest: article.digest,
@@ -580,13 +588,15 @@ function streamGenerate(params) {
         weakness,
       });
     } catch (e) {
-      await send("error", { detail: e.message || String(e) });
+      send("error", { detail: e.message || String(e) });
     } finally {
-      await writer.close();
+      try {
+        ctrl.close();
+      } catch (_) {}
     }
   })();
 
-  return new Response(readable, {
+  return new Response(stream, {
     status: 200,
     headers: {
       ...CORS_HEADERS,
