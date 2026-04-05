@@ -898,67 +898,24 @@
       async function generate() {
         const topic = document.getElementById("topic").value.trim();
         const btn = document.getElementById("btn-generate");
-
         document.getElementById("empty-state").style.display = "none";
         document.getElementById("editor-content").style.display = "none";
         document.getElementById("loading").classList.add("show");
         document.getElementById("loading-text").textContent =
-          "AI 正在生成文章，请稍候...";
+          "AI 正在生成文章，请稍候（约1分钟）...";
         btn.disabled = true;
         btn.textContent = "生成中...";
-
         try {
-          const response = await fetch(`${API}/api/generate`, {
+          const res = await fetch(`${API}/api/generate`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...getKeys(), model: state.model, topic }),
           });
-
-          if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.detail || "生成失败");
-          }
-
-          // 读取 SSE 流
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = "";
-          let gotResult = false;
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-
-            // 解析完整的 SSE 消息（以 \n\n 分隔）
-            const parts = buffer.split("\n\n");
-            buffer = parts.pop();
-
-            for (const part of parts) {
-              let event = "message",
-                data = "";
-              for (const line of part.split("\n")) {
-                if (line.startsWith("event: ")) event = line.slice(7).trim();
-                if (line.startsWith("data: ")) data = line.slice(6).trim();
-              }
-              if (!data) continue;
-              const parsed = JSON.parse(data);
-
-              if (event === "status") {
-                document.getElementById("loading-text").textContent =
-                  parsed.message;
-              } else if (event === "result") {
-                gotResult = true;
-                state.article = parsed;
-                state.topic = topic || parsed.title;
-                renderArticle(parsed);
-              } else if (event === "error") {
-                throw new Error(parsed.detail);
-              }
-            }
-          }
-
-          if (!gotResult) throw new Error("生成未完成，请重试");
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "生成失败");
+          state.article = data;
+          state.topic = topic || data.title;
+          renderArticle(data);
         } catch (e) {
           document.getElementById("empty-state").style.display = "block";
           showToast("❌ " + e.message, "error");

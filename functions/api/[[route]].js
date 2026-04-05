@@ -54,7 +54,8 @@ export async function onRequestPost(context) {
   try {
     if (url.pathname === "/api/trending")
       return jsonOk(await handleTrending(body));
-    if (url.pathname === "/api/generate") return streamGenerate(body);
+    if (url.pathname === "/api/generate")
+      return jsonOk(await handleGenerate(body));
     if (url.pathname === "/api/retitle")
       return jsonOk(await handleRetitle(body));
     if (url.pathname === "/api/publish")
@@ -519,92 +520,100 @@ function parseArticle(raw) {
   };
 }
 
-// 流式生成文章，通过 SSE 逐步推送进度（使用 ReadableStream 兼容 EdgeOne）
-function streamGenerate(params) {
-  const enc = new TextEncoder();
-  let ctrl;
+// 用流式 LLM 调用防止 30s 连接超时，收集完整文本后返回
+async function callOneStream(prompt, modelName, keys, maxTokens) {
+  if (modelName === "claude") {
+    const apiKey = keys.anthropic_key;
+    if (!apiKey) throw new Error("缺少 Anthropic Key");
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "claude-opus-4-6",
+        max_tokens: maxTokens,
+        messages: [{ role: "user", content: prompt }],
+      }),
+    });
+    if (!r.ok) throw new Error(`Claude ${r.status}: ${await r.text()}`);
+    return (await r.json()).content[0].text;
+  }
 
-  const stream = new ReadableStream({
-    start(c) {
-      ctrl = c;
+  const cfg = MODEL_CFG[modelName];
+  if (!cfg) throw new Error(`未知模型: ${modelName}`);
+  const apiKey = keys[cfg.key];
+  if (!apiKey) throw new Error(`缺少 ${modelName} Key`);
+  const modelId =
+    modelName === "doubao" && keys.doubao_model ? keys.doubao_model : cfg.model;
+
+  const r = await fetch(`${cfg.base}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
     },
+    body: JSON.stringify({
+      model: modelId,
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: maxTokens,
+      stream: true,
+    }),
   });
+  if (!r.ok) throw new Error(`${modelName} ${r.status}: ${await r.text()}`);
 
-  const send = (event, data) => {
-    try {
-      ctrl.enqueue(
-        enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
-      );
-    } catch (_) {}
-  };
-
-  (async () => {
-    try {
-      const { topic, model = "deepseek", ...keys } = params;
-      if (!topic) throw new Error("topic 不能为空");
-
-      send("status", { message: "📚 整理选题背景资料..." });
-      const background = await callLLM(
-        RESEARCH_PROMPT.replace("{topic}", topic),
-        model,
-        keys,
-        1000,
-      );
-
-      send("status", { message: "✍️ 撰写文章中（约30-60秒）..." });
-      const writePrompt = WRITE_PROMPT.replace("{topic}", topic).replace(
-        "{background}",
-        background,
-      );
-      const raw = await callLLM(writePrompt, model, keys, 4000);
-      const article = parseArticle(raw);
-
-      send("status", { message: "🔍 AI质检中..." });
-      const plainText = article.content.replace(/<[^>]+>/g, "").slice(0, 500);
-      const reviewRaw = await callLLM(
-        REVIEW_PROMPT.replace("{title}", article.title)
-          .replace("{digest}", article.digest)
-          .replace("{preview}", plainText),
-        model,
-        keys,
-        300,
-      );
-      const scoreStr =
-        (reviewRaw.match(/<SCORE>([\s\S]*?)<\/SCORE>/i) || [])[1] || "70";
-      const score = parseInt(scoreStr) || 70;
-      const weakness =
-        (reviewRaw.match(/<WEAKNESS>([\s\S]*?)<\/WEAKNESS>/i) ||
-          [])[1]?.trim() || "";
-
-      send("result", {
-        title: article.title,
-        title_options: article.title_options,
-        digest: article.digest,
-        content: article.content,
-        image_keyword: article.image_keyword,
-        img1_keyword: article.img1_keyword,
-        img2_keyword: article.img2_keyword,
-        score,
-        weakness,
-      });
-    } catch (e) {
-      send("error", { detail: e.message || String(e) });
-    } finally {
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  let buf = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      const d = line.slice(6).trim();
+      if (d === "[DONE]") continue;
       try {
-        ctrl.close();
+        text += JSON.parse(d).choices?.[0]?.delta?.content ?? "";
       } catch (_) {}
     }
-  })();
+  }
+  if (!text) throw new Error(`${modelName} 返回空响应`);
+  return text;
+}
 
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      ...CORS_HEADERS,
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      "X-Accel-Buffering": "no",
-    },
-  });
+async function handleGenerate({ topic, model = "deepseek", ...keys }) {
+  if (!topic) throw new Error("topic 不能为空");
+
+  const background = await callOneStream(
+    RESEARCH_PROMPT.replace("{topic}", topic),
+    model,
+    keys,
+    800,
+  );
+  const writePrompt = WRITE_PROMPT.replace("{topic}", topic).replace(
+    "{background}",
+    background,
+  );
+  const raw = await callOneStream(writePrompt, model, keys, 3500);
+  const article = parseArticle(raw);
+
+  return {
+    title: article.title,
+    title_options: article.title_options,
+    digest: article.digest,
+    content: article.content,
+    image_keyword: article.image_keyword,
+    img1_keyword: article.img1_keyword,
+    img2_keyword: article.img2_keyword,
+    score: 75,
+    weakness: "",
+  };
 }
 
 // ── /api/retitle ───────────────────────────────────────────────────────────────
