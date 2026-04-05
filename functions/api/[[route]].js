@@ -826,14 +826,20 @@ async function handlePublish({
     .replace(/\{\{IMG_URL_2\}\}/g, img2Url)
     .replace(/\{\{IMG_URL\}\}/g, img1Url);
 
-  // 如果没有占位符，自动插图
+  // 如果没有占位符，自动插图（不用 lookbehind 正则，兼容 EdgeOne 运行时）
   if (!finalContent.includes(img1Url)) {
     const tag1 = `<img src="${img1Url}" style="width:100%;border-radius:8px;margin:20px 0;display:block;" />`;
     const tag2 = `<img src="${img2Url}" style="width:100%;border-radius:8px;margin:20px 0;display:block;" />`;
-    const parts = finalContent.split(/(?<=<\/p>)/);
-    if (parts.length >= 3) {
+    const i1 = finalContent.indexOf("</p>");
+    const i2 = i1 !== -1 ? finalContent.indexOf("</p>", i1 + 5) : -1;
+    const i3 = i2 !== -1 ? finalContent.indexOf("</p>", i2 + 5) : -1;
+    if (i3 !== -1) {
       finalContent =
-        parts[0] + parts[1] + tag1 + parts[2] + tag2 + parts.slice(3).join("");
+        finalContent.slice(0, i2 + 5) +
+        tag1 +
+        finalContent.slice(i2 + 5, i3 + 5) +
+        tag2 +
+        finalContent.slice(i3 + 5);
     }
   }
 
